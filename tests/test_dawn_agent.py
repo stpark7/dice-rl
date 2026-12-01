@@ -217,6 +217,34 @@ class DAWNAgentTests(unittest.TestCase):
         self.assertEqual(warmstarted.update_steps, 0)
         self.assertFalse(warmstarted.actor_optimizer.state)
 
+    def test_fresh_training_evaluates_only_bc_at_start(self):
+        cfg = self.config(num_train_steps=2)
+        cfg.run_eval = True
+        agent = self.make_agent(cfg)
+        calls = []
+        def fake_evaluate(env, use_residual=True):
+            calls.append((agent.env_steps, 'rl' if use_residual else 'bc'))
+            return dict(num_episodes=1, mean_reward=0., std_reward=0., success_rate=0., mean_length=1.)
+        with patch.object(agent, '_make_env', side_effect=lambda n: ToyVectorEnv()), \
+                patch.object(agent, 'evaluate', side_effect=fake_evaluate):
+            agent.run()
+        self.assertEqual(calls, [(0, 'bc'), (2, 'rl')])
+
+    def test_evaluation_logs_cumulative_progress_per_batch(self):
+        agent = self.make_agent()
+        agent.env_steps = 12
+        with self.assertLogs('agent.finetune.train_resfit_agent', 'INFO') as logs:
+            result = agent.evaluate(ToyVectorEnv(), use_residual=False)
+        # Worker 0 terminates with reward 1; worker 1 times out first. The
+        # second batch counts only worker 0 because three episodes are requested.
+        self.assertEqual(logs.output, [
+            'INFO:agent.finetune.train_resfit_agent:DAWN eval [bc] @ 12 transitions: '
+            '2/3 episodes, success 1/2 (50.0%), this batch 1/2, 0s',
+            'INFO:agent.finetune.train_resfit_agent:DAWN eval [bc] @ 12 transitions: '
+            '3/3 episodes, success 2/3 (66.7%), this batch 1/1, 0s',
+        ])
+        self.assertAlmostEqual(result['success_rate'], 2 / 3)
+
     def test_checkpoint_rejects_incompatible_dawn_settings(self):
         cfg = self.config()
         path = self.make_agent(cfg)._save_checkpoint()

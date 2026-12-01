@@ -12,6 +12,7 @@ import json
 import logging
 from pathlib import Path
 import random
+import time
 
 import hydra
 import numpy as np
@@ -292,7 +293,9 @@ class TrainResFiTAgent:
     def evaluate(self, env, use_residual=True):
         """Count exactly num_eval_episodes, using the same seeds for BC and RL."""
         cfg = self.cfg
+        policy = 'rl' if use_residual else 'bc'
         rewards, lengths = [], []
+        started = time.monotonic()
         was_training = self.model.training
         self.model.eval()
         devices = [self.device.index or 0] if self.device.type == 'cuda' else []
@@ -308,7 +311,6 @@ class TrainResFiTAgent:
                         directory = self.logdir / 'render'
                         directory.mkdir(exist_ok=True)
                         for index in range(min(cfg.train.render.num, count)):
-                            policy = 'rl' if use_residual else 'bc'
                             videos[index] = directory / f'{policy}_step-{self.env_steps}_env-{index}.mp4'
                     obs = self._reset(env, cfg.eval_n_envs, seeds, videos)
                     queue.reset()
@@ -330,6 +332,14 @@ class TrainResFiTAgent:
                             break
                     rewards.extend(returns[:count])
                     lengths.extend(durations[:count])
+                    threshold = cfg.env.best_reward_threshold_for_success
+                    successes = int(np.sum(np.asarray(rewards) >= threshold))
+                    log.info('%s eval [%s] @ %d transitions: %d/%d episodes, success %d/%d (%.1f%%), '
+                             'this batch %d/%d, %.0fs',
+                             self.algorithm, policy, self.env_steps, len(rewards), cfg.num_eval_episodes,
+                             successes, len(rewards), 100. * successes / len(rewards),
+                             int(np.sum(returns[:count] >= threshold)), count,
+                             time.monotonic() - started)
         finally:
             self.model.train(was_training)
         return dict(num_episodes=len(rewards), mean_reward=float(np.mean(rewards)),
@@ -354,9 +364,13 @@ class TrainResFiTAgent:
             self._prepare_replay()
             last_eval_steps = None
             if evaluation_env is not None:
-                results = {'rl': self.evaluate(evaluation_env)}
+                # A fresh residual starts near zero, so the step-0 baseline is
+                # the BC policy; evaluate RL first only for warm-started weights.
+                results = {}
                 if cfg.get('eval_base_policy', True):
                     results['bc'] = self.evaluate(evaluation_env, use_residual=False)
+                if cfg.get('checkpoint_path') or not results:
+                    results['rl'] = self.evaluate(evaluation_env)
                 self._record_evaluation(results)
                 last_eval_steps = self.env_steps
             training_env = self._make_env(cfg.env.n_envs)
