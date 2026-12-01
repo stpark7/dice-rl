@@ -12,6 +12,7 @@ import torch
 from torch import nn
 
 from model.hand_chord.chunk_hand_chord import ChunkHandActionChord
+from model.hand_chord.temporal_hand_chord import TemporalHandActionChord
 from model.rl.hand_chord_residual_rl_img import HandChordResidualRLImgModel
 
 
@@ -28,24 +29,35 @@ class HandChordResidualRLTests(unittest.TestCase):
             np.savez(normalizer, action_min=np.full(22, -1.),
                      action_max=np.full(22, 1.), obs_min=np.full(23, -2.),
                      obs_max=np.full(23, 2.))
-            chord = ChunkHandActionChord(
-                normalization_path=normalizer, horizon_steps=2,
-                latent_dim=3, width=8, layers=1, heads=2,
+            codecs = (
+                (ChunkHandActionChord, 15),
+                (TemporalHandActionChord, 18),
             )
-            chord_path = root / "chord.pt"
-            chord.save(chord_path)
-            with patch.object(HandChordResidualRLImgModel, "_load_pretrained_policy",
-                              return_value=RawPolicy()):
-                model = HandChordResidualRLImgModel(
-                    obs_dim=27, action_dim=22, horizon_steps=2, cond_steps=1,
-                    pretrained_flow_policy_path="unused.pt", chord_path=str(chord_path),
-                    actor_hidden_dims=[8], critic_hidden_dims=[8], device="cpu",
-                )
-            actions = model.get_action(torch.zeros(2, 1, 27), torch.zeros(2, 2, 22))
-            self.assertEqual(actions.shape, (2, 2, 22))
-            actions.square().mean().backward()
-            self.assertTrue(any(p.grad is not None for p in model.actor.parameters()))
-            self.assertTrue(all(p.grad is None for p in model.chord.parameters()))
+            for codec_type, packed_dim in codecs:
+                with self.subTest(codec=codec_type.__name__):
+                    chord = codec_type(
+                        normalization_path=normalizer, horizon_steps=2,
+                        latent_dim=3, width=8, layers=1, heads=2,
+                    )
+                    chord_path = root / "chord.pt"
+                    chord.save(chord_path)
+                    with patch.object(HandChordResidualRLImgModel, "_load_pretrained_policy",
+                                      return_value=RawPolicy()):
+                        model = HandChordResidualRLImgModel(
+                            obs_dim=27, action_dim=22, horizon_steps=2, cond_steps=1,
+                            pretrained_flow_policy_path="unused.pt", chord_path=str(chord_path),
+                            actor_hidden_dims=[8], critic_hidden_dims=[8], device="cpu",
+                        )
+                    model.train()
+                    self.assertIs(type(model.chord), codec_type)
+                    self.assertEqual(model.actor.chord_dim, packed_dim)
+                    self.assertFalse(model.chord.training)
+                    actions = model.get_action(torch.zeros(2, 1, 27), torch.zeros(2, 2, 22))
+                    self.assertEqual(actions.shape, (2, 2, 22))
+                    actions[..., model.chord.hand_action_slice].square().mean().backward()
+                    self.assertTrue(any(p.grad is not None and p.grad.abs().sum() > 0
+                                        for p in model.actor.parameters()))
+                    self.assertTrue(all(p.grad is None for p in model.chord.parameters()))
 
     def test_checkpoint_evaluation_augments_saved_observation_dimension_once(self):
         from script.eval_rl_checkpoint import _prepare_image_model_config

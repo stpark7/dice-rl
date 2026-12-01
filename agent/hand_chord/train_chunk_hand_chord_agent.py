@@ -1,4 +1,4 @@
-"""Hydra-managed offline training of a global chunk hand-action chord."""
+"""Hydra-managed offline training of global and temporal hand-action chords."""
 
 import hashlib
 import json
@@ -16,6 +16,7 @@ from torch.utils.data import DataLoader
 
 from agent.dataset.hand_chunks import load_data
 from model.hand_chord.chunk_hand_chord import ChunkHandActionChord
+from model.hand_chord.codec import load_hand_chord
 from util.hand_chord_training import evaluate, fit_statistics, kl_weight
 
 
@@ -188,7 +189,7 @@ class TrainChunkHandChordAgent:
         checkpoint_path = self.output_dir / "chord.pt"
 
         # Reload the best weights and fit latent statistics on training chunks.
-        self.model = ChunkHandActionChord.load(best_checkpoint_path, device=str(self.device))
+        self.model = load_hand_chord(best_checkpoint_path, device=self.device)
         latent_mean, latent_std = fit_statistics(
             self.model, self.dataset_train, self.batch_size, self.device, latent=True,
         )

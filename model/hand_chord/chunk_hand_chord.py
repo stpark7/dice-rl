@@ -79,11 +79,9 @@ class ChunkHandActionChord(nn.Module):
         self.register_buffer("latent_mean", torch.zeros(self.latent_dim))
         self.register_buffer("latent_std", torch.ones(self.latent_dim))
 
-        # 기본 16관절 손은 약지에 0.5를 적용하고, 다른 차원은 동일 가중치를 쓴다.
+        # 기본값은 모든 관절에 동일 가중치를 적용한다.
         if joint_weights is None:
             joint_weights = torch.ones(self.hand_dim)
-            if self.hand_dim == 16:
-                joint_weights[8:12] = 0.5  # Right-hand order: index, middle, ring, thumb.
         joint_weights = torch.as_tensor(joint_weights, dtype=torch.float32)
         if joint_weights.shape != (self.hand_dim,):
             raise ValueError(f"joint_weights must have shape [{self.hand_dim}]")

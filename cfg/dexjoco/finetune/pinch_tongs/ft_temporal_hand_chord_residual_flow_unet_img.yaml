@@ -1,0 +1,9 @@
+defaults:
+  - ft_hand_chord_residual_flow_unet_img
+  - _self_
+
+name: ${env_name}_ft_temporal_hand_chord_residual_flow_unet_img_ta${horizon_steps}_fl${flow_steps}
+
+model:
+  # Set to the task's exported temporal chord.pt.
+  chord_path: ???

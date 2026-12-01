@@ -8,7 +8,7 @@ hydra:
 _target_: agent.finetune.train_distill_residual_flow_img_agent.TrainDistillResidualFlowImgAgent
 
 name: ${env_name}_ft_hand_chord_residual_flow_unet_img_ta${horizon_steps}_fl${flow_steps}
-logdir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-finetune/${name}/${wandb.run}_${now:%Y-%m-%d}_${now:%H-%M-%S}
+logdir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-finetune/${name}/${wandb.run}
 # 100-demo BC run: epoch 2000, recorded success 85/100 (model weights).
 # Use the shared dataset normalization from data_dir.
 pretrained_run_dir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-pretrain/pretrained_bc_policy_water_plant_img
@@ -69,12 +69,12 @@ shape_meta:
 
 wandb:
   entity: residual_rl
-  project: dexjoco-${env_name}-latent_residual_rl
-  run: hand-chord-s${seed}
+  project: dexjoco-${env_name}
+  run: latent_residual_rl_${seed}_${now:%Y-%m-%d}_${now:%H-%M-%S}
 
 train:
   # Vector rollout calls; each call executes up to n_envs * act_steps simulator steps.
-  num_train_steps: 50000
+  num_train_steps: 20000
   # Required by TrainAgent; the residual trainer uses num_train_steps/eval_freq.
   val_freq: 10
   n_steps: 100
@@ -86,9 +86,8 @@ train:
   update_freq: 1
   gradient_steps: 10
 
-  # Base-only rollout collection, measured in stored online action chunks.
-  buffer_warmup_transitions: 1000
-  # 0: implicit warmup; >0: additional critic-only gradient updates.
+  # Disable base-only rollout collection and additional critic-only pretraining.
+  buffer_warmup_transitions: 0
   critic_pretrain_steps: 0
   critic_pretrain_expert_ratio: 0.5  # Ignored when use_rlpd=false.
   critic_pretrain_lr: ${train.critic_lr}
@@ -111,11 +110,11 @@ train:
   render:
     freq: 1
     num: 2  # Total videos per evaluation, recorded in its first batch only.
-  log_freq: 1
+  log_freq: 100
   max_grad_norm: 1.0
 
 replay_buffer:
-  max_size: 2000000
+  max_size: 1000000
   use_n_step: true
   n_step: 3
   expert_use_n_step: ${expert_dataset.use_n_step}
@@ -130,7 +129,9 @@ adaptive_expert_ratio_steps: 10000
 
 model:
   _target_: model.rl.hand_chord_residual_rl_img.HandChordResidualRLImgModel
-  chord_path: ???  # Required: pass model.chord_path=/path/to/chord.pt
+  # H=16, K=8; exported best weights with fitted latent statistics.
+  # Validation hand MAE: 1.188607 deg at step 4000.
+  chord_path: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-handchord/pretrain/water_plant_pre_chunk_hand_chord_h16_k8/hand_chord_42_20261119_150723_gpu3/chord.pt
   obs_dim: ${obs_dim}
   action_dim: ${action_dim}
   noise_dim: ${noise_dim}

@@ -8,7 +8,7 @@ hydra:
 _target_: agent.finetune.train_distill_residual_flow_img_agent.TrainDistillResidualFlowImgAgent
 
 name: ${env_name}_ft_hand_chord_residual_flow_unet_img_ta${horizon_steps}_fl${flow_steps}
-logdir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-finetune/${name}/${wandb.run}_${now:%Y-%m-%d}_${now:%H-%M-%S}
+logdir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-finetune/${name}/${wandb.run}
 # 99-demo BC run: epoch 800, recorded success 90/100 (model weights).
 # Use the shared dataset normalization from data_dir.
 pretrained_run_dir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-pretrain/pretrained_bc_policy_click_mouse_img
@@ -69,8 +69,8 @@ shape_meta:
 
 wandb:
   entity: residual_rl
-  project: dexjoco-${env_name}-latent_residual_rl
-  run: hand-chord-s${seed}
+  project: dexjoco-${env_name}
+  run: latent_residual_rl_${seed}_${now:%Y-%m-%d}_${now:%H-%M-%S}
 
 train:
   # Vector rollout calls; each call executes up to n_envs * act_steps simulator steps.
@@ -111,7 +111,7 @@ train:
   render:
     freq: 1
     num: 2  # Total videos per evaluation, recorded in its first batch only.
-  log_freq: 1
+  log_freq: 100
   max_grad_norm: 1.0
 
 replay_buffer:

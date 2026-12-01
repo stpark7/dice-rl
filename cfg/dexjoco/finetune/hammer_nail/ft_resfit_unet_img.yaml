@@ -7,7 +7,7 @@ hydra:
 
 _target_: agent.finetune.train_resfit_agent.TrainResFiTAgent
 name: ${env_name}_resfit_unet_img
-logdir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-resfit/${name}/resfit-s${seed}_${now:%Y-%m-%d}_${now:%H-%M-%S}
+logdir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-resfit/${name}/${wandb.run}
 mode: train
 checkpoint_path: null
 eval_base_policy: true
@@ -69,7 +69,8 @@ shape_meta:
 
 wandb:
   entity: residual_rl
-  project: dexjoco-${env_name}-resfit
+  project: dexjoco-${env_name}
+  run: resfit_${seed}_${now:%Y-%m-%d}_${now:%H-%M-%S}
 
 model:
   _target_: model.rl.resfit.ResFiTModel
@@ -105,7 +106,7 @@ train:
   n_step: 3
   eval_freq: 16000
   save_freq: 0
-  log_freq: 1000
+  log_freq: 100
   max_grad_norm: 1.0
   preprocess_batch_size: 64
   render:

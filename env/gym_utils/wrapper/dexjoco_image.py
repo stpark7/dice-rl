@@ -36,6 +36,7 @@ from gym import spaces
 from PIL import Image
 
 from util.dexjoco_actions import decode_actions, decode_bimanual_actions, unnormalize
+from util.dexjoco_success import configure_pinch_tongs_thresholds
 
 
 # DexJoCo renames the third-person camera when domain randomization is on.
@@ -61,6 +62,8 @@ class DexjocoImageWrapper(gym.Env):
         max_episode_steps=1000,
         success_steps_before_termination=1,
         realtime=False,
+        pinch_tongs_open_threshold=None,
+        pinch_tongs_close_threshold=None,
         **kwargs,
     ):
         # shape_meta fixes the camera resolution and the state width the policy
@@ -121,6 +124,11 @@ class DexjocoImageWrapper(gym.Env):
                 ) from error
         else:
             self.env = env
+
+        configure_pinch_tongs_thresholds(
+            self.env, task_name,
+            pinch_tongs_open_threshold, pinch_tongs_close_threshold,
+        )
 
         # DexJoCo sleeps to hold its nominal control rate, which only wastes
         # wall-clock in batched rollouts. An infinite rate makes that sleep a

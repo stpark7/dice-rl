@@ -123,7 +123,20 @@ only; evaluation returns and success rates use the original environment rewards.
 `train.max_grad_norm: 50` clips the actor and each critic separately, as
 upstream does; the temperature is not clipped.
 
-The default residual scale 0.1, SAC discount 0.97, target interpolation 0.01,
+Fold Glasses uses the Adroit/Hammer Diffusion Policy SAC settings reported in
+[DAWN Appendix B.3, Table 5 and Appendix E.2, Table 10](https://arxiv.org/html/2602.10539v1).
+Its replay capacity is 1,000,000 transitions; the other tasks retain 200,000.
+The residual scale (0.1), batch size (1024), learning rates (1e-4), discount
+(0.97), target interpolation (0.01), update frequency (64), update ratio (0.25),
+and base-only warmup (20,000) already match those reported settings. This
+transfers the SAC hyperparameters, while retaining the native image critic,
+BC chunk cadence, per-control-step residuals, reward offset, training budget,
+and DexJoCo environment/evaluation settings. It is not an exact reproduction
+of the state-observation Hammer experiment. The public upstream repository
+currently provides only the ManiSkill runner, so the Adroit values above are
+sourced from the paper rather than an Adroit launch script.
+
+For the other tasks, the default residual scale 0.1, SAC discount 0.97, target interpolation 0.01,
 batch size 1024, update ratio 0.25, and learning rates 1e-4 are ManiSkill-based
 starting settings, not tuned DexJoCo results. All six tasks use seed 42 and
 1,600,000 training transitions. Run different seeds through Hydra overrides,

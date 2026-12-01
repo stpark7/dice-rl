@@ -7,12 +7,12 @@ hydra:
     chdir: false
 _target_: agent.finetune.train_distill_residual_flow_img_agent.TrainDistillResidualFlowImgAgent
 
-name: ${env_name}_ft_distill_residual_flow_unet_img_demos100_base700_ta${horizon_steps}_fl${flow_steps}
-logdir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-finetune/${name}/${wandb.run}_${now:%Y-%m-%d}_${now:%H-%M-%S}
-# 100-demo BC run: epoch 700, recorded success 49/100 (model weights).
+name: ${env_name}_ft_distill_residual_flow_unet_img_demos100_base2000_ta${horizon_steps}_fl${flow_steps}
+logdir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-finetune/${name}/${wandb.run}
+# Hugging Face BC checkpoint: epoch 2000.
 # Use the shared dataset normalization from data_dir.
 pretrained_run_dir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-pretrain/pretrained_bc_policy_pinch_tongs_img
-base_policy_path: ${pretrained_run_dir}/checkpoint/state_700.pt
+base_policy_path: ${pretrained_run_dir}/checkpoint/state_2000.pt
 normalization_path: ${oc.env:DICE_RL_DATA_DIR,data_dir}/dexjoco/${env_name}-img/ph_pretrain/normalization.npz
 
 seed: 42
@@ -46,6 +46,8 @@ env:
       low_dim_keys: [tcp_pose, gripper_pose]
       shape_meta: ${shape_meta}
       task_name: ${env_name}
+      pinch_tongs_open_threshold: 0.05
+      pinch_tongs_close_threshold: -0.03
       policy_mode: true
       randomize: false
       render_mode: rgb_array
@@ -69,22 +71,26 @@ shape_meta:
 
 wandb:
   entity: residual_rl
-  project: dexjoco-${env_name}-residual_rl
-  run: dice-baseline-s${seed}
+  project: dexjoco-${env_name}
+  run: residual_rl_${seed}_${now:%Y-%m-%d}_${now:%H-%M-%S}
 
 train:
   # Vector rollout calls; each call executes up to n_envs * act_steps simulator steps.
-  num_train_steps: 50000
+  num_train_steps: 12000
   # Required by TrainAgent; the residual trainer uses num_train_steps/eval_freq.
   val_freq: 10
   n_steps: 100
   n_train_itr: 1000
   batch_size: 256
-  eval_freq: 500  # Paper reporting; use train.eval_freq=2500 for performance measurement.
+  eval_freq: 1000  # Paper reporting; use train.eval_freq=2500 for performance measurement.
   gamma: 0.99
   tau: 0.01
   update_freq: 1
-  gradient_steps: 10
+  gradient_steps: 20
+
+  # Disable optional base-only warmup and critic pretraining for this run.
+  buffer_warmup_transitions: 0
+  critic_pretrain_steps: 0
 
   actor_lr: 1e-4
   critic_lr: 1e-4
@@ -99,7 +105,7 @@ train:
 
   actor_update_freq: 2
   critic_target_update_freq: 2
-  save_freq: 1000  # Residual trainer checkpoint interval in rollout calls.
+  save_freq: 2000  # Residual trainer checkpoint interval in rollout calls.
   save_model_freq: 100  # Required by TrainAgent.
   render:
     freq: 1
@@ -108,7 +114,7 @@ train:
   max_grad_norm: 1.0
 
 replay_buffer:
-  max_size: 2000000
+  max_size: 1000000
   use_n_step: true
   n_step: 3
   expert_use_n_step: ${expert_dataset.use_n_step}
@@ -138,7 +144,7 @@ model:
   critic_hidden_dims: [1024, 1024, 1024]
   activation_type: GELU
   use_layernorm: true
-  bc_loss_weight: 50.0
+  bc_loss_weight: 100.0
   critic_weight: 1.0
   use_soft_q_filtering: true
   q_filtering_warmup_steps: 2000

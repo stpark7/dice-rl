@@ -6,7 +6,7 @@ hydra:
 _target_: agent.pretrain.train_flow_matching_img_agent.TrainFlowMatchingImgAgent
 
 name: ${env_name}_pre_flow_matching_unet_img_ta${horizon_steps}_td${flow_steps}
-logdir: ${oc.env:DICE_RL_LOG_DIR}/dexjoco-pretrain/${name}/${now:%Y-%m-%d}_${now:%H-%M-%S}_${seed}
+logdir: ${oc.env:DICE_RL_LOG_DIR}/dexjoco-pretrain/${name}/${wandb.run}
 train_dataset_path: ${oc.env:DICE_RL_DATA_DIR}/dexjoco/${env_name}-img/ph_pretrain/train.npz
 normalization_path: ${oc.env:DICE_RL_DATA_DIR}/dexjoco/${env_name}-img/ph_pretrain/normalization.npz
 
@@ -63,8 +63,8 @@ shape_meta:
 
 wandb:
   entity: residual_rl
-  project: dexjoco-${env_name}-flow_matching
-  run: ${now:%H-%M-%S}_${name}
+  project: dexjoco-${env_name}
+  run: flow_matching_${seed}_${now:%Y-%m-%d}_${now:%H-%M-%S}
 
 train:
   n_epochs: 8000

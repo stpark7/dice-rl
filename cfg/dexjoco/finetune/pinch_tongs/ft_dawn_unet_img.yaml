@@ -7,7 +7,7 @@ hydra:
 
 _target_: agent.finetune.train_dawn_agent.TrainDAWNAgent
 name: ${env_name}_dawn_unet_img
-logdir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-dawn/${name}/dawn-s${seed}_${now:%Y-%m-%d}_${now:%H-%M-%S}
+logdir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-dawn/${name}/${wandb.run}
 mode: train
 checkpoint_path: null
 eval_base_policy: true
@@ -48,6 +48,8 @@ env:
       low_dim_keys: [tcp_pose, gripper_pose]
       shape_meta: ${shape_meta}
       task_name: ${env_name}
+      pinch_tongs_open_threshold: 0.05
+      pinch_tongs_close_threshold: -0.03
       policy_mode: true
       randomize: false
       render_mode: rgb_array
@@ -70,7 +72,8 @@ shape_meta:
 
 wandb:
   entity: residual_rl
-  project: dexjoco-${env_name}-dawn
+  project: dexjoco-${env_name}
+  run: dawn_${seed}_${now:%Y-%m-%d}_${now:%H-%M-%S}
 
 model:
   _target_: model.rl.dawn.DAWNModel
@@ -113,9 +116,9 @@ train:
   target_network_frequency: 1
   # Applied only to replay rewards; evaluation reports original rewards.
   reward_offset: -1.0
-  eval_freq: 10000
-  save_freq: 10000
-  log_freq: 1000
+  eval_freq: 16000
+  save_freq: 0
+  log_freq: 100
   max_grad_norm: 50
   render:
     num: 0

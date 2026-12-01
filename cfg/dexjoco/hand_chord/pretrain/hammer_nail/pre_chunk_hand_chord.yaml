@@ -6,7 +6,7 @@ hydra:
 _target_: agent.hand_chord.train_chunk_hand_chord_agent.TrainChunkHandChordAgent
 
 name: ${env_name}_pre_chunk_hand_chord_h${horizon_steps}_k${latent_dim}
-logdir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-handchord/pretrain/${name}/${now:%Y-%m-%d}_${now:%H-%M-%S}_${seed}
+logdir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-handchord/pretrain/${name}/${wandb.run}
 train_dataset_path: ${oc.env:DICE_RL_DATA_DIR,data_dir}/dexjoco/${env_name}-img/ph_pretrain/train.npz
 normalization_path: ${oc.env:DICE_RL_DATA_DIR,data_dir}/dexjoco/${env_name}-img/ph_pretrain/normalization.npz
 
@@ -17,7 +17,8 @@ horizon_steps: 16
 latent_dim: 8
 wandb:
   entity: residual_rl
-  project: dexjoco-${env_name}-hand_chord
+  project: dexjoco-${env_name}
+  run: hand_chord_${seed}_${now:%Y-%m-%d}_${now:%H-%M-%S}
 
 train:
   n_steps: 30000
@@ -45,6 +46,13 @@ model:
   layers: 3
   heads: 4
   dropout: 0.0
+  # The current Allegro Hand has four fingers, so all finger joints use a weight of 1.0.
+  # For a five-finger hand, we recommend a weight of 0.5 for the ring finger joints.
+  # When changing hands, adjust the length and joint order of joint_weights accordingly.
+  joint_weights: [1.0, 1.0, 1.0, 1.0,  # index
+                  1.0, 1.0, 1.0, 1.0,  # middle
+                  1.0, 1.0, 1.0, 1.0,  # ring
+                  1.0, 1.0, 1.0, 1.0]  # thumb
   reconstruction_weight: 1.0
   huber_delta: 1.0
 

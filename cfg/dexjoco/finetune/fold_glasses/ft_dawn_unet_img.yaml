@@ -7,7 +7,7 @@ hydra:
 
 _target_: agent.finetune.train_dawn_agent.TrainDAWNAgent
 name: ${env_name}_dawn_unet_img
-logdir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-dawn/${name}/dawn-s${seed}_${now:%Y-%m-%d}_${now:%H-%M-%S}
+logdir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-dawn/${name}/${wandb.run}
 mode: train
 checkpoint_path: null
 eval_base_policy: true
@@ -33,7 +33,7 @@ act_steps: 1
 bc_action_steps: 16
 
 env:
-  n_envs: 10
+  n_envs: 4
   name: ${env_name}
   best_reward_threshold_for_success: 1
   max_episode_steps: 800
@@ -70,8 +70,13 @@ shape_meta:
 
 wandb:
   entity: residual_rl
-  project: dexjoco-${env_name}-dawn
+  project: dexjoco-${env_name}
+  run: dawn_${seed}_${now:%Y-%m-%d}_${now:%H-%M-%S}
 
+# SAC settings follow DAWN's Adroit / Hammer (Diffusion Policy) recipe:
+# https://arxiv.org/html/2602.10539v1#A2.SS3 (Table 5)
+# https://arxiv.org/html/2602.10539v1#A5.SS2 (Hammer scale, Table 10)
+# Keep the native image critic and per-control-step residual adaptation.
 model:
   _target_: model.rl.dawn.DAWNModel
   obs_dim: ${obs_dim}
@@ -113,18 +118,18 @@ train:
   target_network_frequency: 1
   # Applied only to replay rewards; evaluation reports original rewards.
   reward_offset: -1.0
-  eval_freq: 10000
-  save_freq: 10000
-  log_freq: 1000
+  eval_freq: 160000
+  save_freq: 0
+  log_freq: 100
   max_grad_norm: 50
   render:
     num: 0
 
 replay_buffer:
-  max_size: 200000
+  max_size: 1000000
 
 # Exactly 100 episodes, using identical seeds for BC and DAWN.
 num_eval_episodes: 100
-eval_n_envs: 5
+eval_n_envs: 4
 eval_seed: 10000
 
