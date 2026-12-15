@@ -47,8 +47,6 @@ env:
       low_dim_keys: [tcp_pose, gripper_pose]
       shape_meta: ${shape_meta}
       task_name: ${env_name}
-      pinch_tongs_open_threshold: 0.05
-      pinch_tongs_close_threshold: -0.03
       policy_mode: true
       randomize: false
       render_mode: rgb_array
@@ -108,7 +106,7 @@ train:
   gamma: 0.995
   tau: 0.005
   n_step: 5
-  eval_freq: 16000
+  eval_freq: 160000
   save_freq: 0
   log_freq: 100
   max_grad_norm: 1.0
