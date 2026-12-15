@@ -9,9 +9,7 @@ _target_: agent.finetune.train_distill_residual_flow_img_agent.TrainDistillResid
 
 name: ${env_name}_ft_hand_chord_residual_flow_unet_img_ta${horizon_steps}_fl${flow_steps}
 logdir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-finetune/${name}/${wandb.run}
-# 100-demo BC run: epoch 2000 (model weights).
-# Use the shared dataset normalization from data_dir.
-pretrained_run_dir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-pretrain/pretrained_bc_policy_fold_glasses_img
+pretrained_run_dir: /ailab_mat2/personal/sangtae_park/IROS2027-LatentPlug/dexjoco-pretrained-checkpoints/${env_name}/bc
 base_policy_path: ${pretrained_run_dir}/checkpoint/state_2000.pt
 normalization_path: ${oc.env:DICE_RL_DATA_DIR,data_dir}/dexjoco/${env_name}-img/ph_pretrain/normalization.npz
 
@@ -74,22 +72,21 @@ wandb:
 
 train:
   # Vector rollout calls; each call executes up to n_envs * act_steps simulator steps.
-  num_train_steps: 12000
+  num_train_steps: 30000
   min_online_steps: 0
   # Required by TrainAgent; the residual trainer uses num_train_steps/eval_freq.
   val_freq: 10
   n_steps: 100
   n_train_itr: 1000
   batch_size: 256
-  eval_freq: 1200  # Paper reporting; use train.eval_freq=2500 for performance measurement.
+  eval_freq: ${train.save_freq}
   gamma: 0.99
   tau: 0.01
   update_freq: 1
-  gradient_steps: 20
+  gradient_steps: 10
 
-  # Base-only rollout collection, measured in stored online action chunks.
-  buffer_warmup_transitions: 20000
-  # 0: implicit warmup; >0: additional critic-only gradient updates.
+  # Disable base-only rollout collection and additional critic-only pretraining.
+  buffer_warmup_transitions: 0
   critic_pretrain_steps: 0
   critic_pretrain_expert_ratio: 0.5  # Ignored when use_rlpd=false.
   critic_pretrain_lr: ${train.critic_lr}
@@ -107,12 +104,12 @@ train:
 
   actor_update_freq: 2
   critic_target_update_freq: 2
-  save_freq: 1200  # Residual trainer checkpoint interval in rollout calls.
+  save_freq: 1000  # Residual trainer checkpoint interval in rollout calls.
   save_model_freq: 100  # Required by TrainAgent.
   render:
     freq: 1
     num: 2  # Total videos per evaluation, recorded in its first batch only.
-  log_freq: 100
+  log_freq: 10
   max_grad_norm: 1.0
 
 replay_buffer:
@@ -131,7 +128,7 @@ adaptive_expert_ratio_steps: 10000
 
 model:
   _target_: model.rl.hand_chord_residual_rl_img.HandChordResidualRLImgModel
-  chord_path: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-pretrain/pretrained_hand_chord_fold_glasses/k8/checkpoint/codec.pt
+  chord_path: /ailab_mat2/personal/sangtae_park/IROS2027-LatentPlug/dexjoco-pretrained-checkpoints/hand_codec_20k/${env_name}/hand_codec/k8/checkpoint/codec.pt
   zero_init_residual: false
   freeze_pretrained_eval: true
   noise_seed: ${seed}
@@ -183,7 +180,7 @@ expert_dataset:
 
 visualize_trajectories: false
 visualization_freq: 200000000
-# 20 batches * 5 environments = 100 episodes, seeds 10000-10099.
+# 25 batches * 4 environments = 100 episodes, seeds 10000-10099.
 num_eval_episodes: 25
 eval_n_envs: 4
 eval_noise_seed: 10000

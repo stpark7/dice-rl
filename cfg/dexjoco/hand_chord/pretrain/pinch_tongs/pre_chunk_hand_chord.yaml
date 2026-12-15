@@ -46,12 +46,10 @@ model:
   layers: 3
   heads: 4
   dropout: 0.0
-  # The current Allegro Hand has four fingers, so all finger joints use a weight of 1.0.
-  # For a five-finger hand, we recommend a weight of 0.5 for the ring finger joints.
-  # When changing hands, adjust the length and joint order of joint_weights accordingly.
+  # Give the four Allegro ring finger joints half weight in the reconstruction loss.
   joint_weights: [1.0, 1.0, 1.0, 1.0,  # index
                   1.0, 1.0, 1.0, 1.0,  # middle
-                  1.0, 1.0, 1.0, 1.0,  # ring
+                  0.5, 0.5, 0.5, 0.5,  # ring
                   1.0, 1.0, 1.0, 1.0]  # thumb
   reconstruction_weight: 1.0
   huber_delta: 1.0

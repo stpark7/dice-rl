@@ -41,8 +41,6 @@ env:
       image_keys: [front, wrist]
       shape_meta: ${shape_meta}
       task_name: ${env_name}
-      pinch_tongs_open_threshold: 0.05
-      pinch_tongs_close_threshold: -0.03
       policy_mode: true
       randomize: false
       render_mode: rgb_array

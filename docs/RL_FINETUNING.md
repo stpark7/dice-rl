@@ -45,14 +45,24 @@ python -m unittest discover -s tests -p test_hybrid_replay_buffer.py -v
 CUDA tests exercise typed transfers and repeated backward passes when a GPU
 is available; otherwise they are skipped.
 
-# HandChord replay warmup and critic pretraining
+# Residual replay warmup and critic pretraining
 
-The six DexJoCo `ft_hand_chord_residual_flow_unet_img` configs collect at least
-1,000 valid online action chunks with the frozen, zero-residual policy before
-learning. This policy is `chord.decode(chord.encode(BC action, state), state)`.
-Collection bypasses the residual actor and Q-based candidate selection; the
-BC policy still receives its usual random generation noise. No additional
-exploration noise is added.
+For each DexJoCo task, `ft_distill_residual_flow_unet_img` and
+`ft_hand_chord_residual_flow_unet_img` share the same BC checkpoint, training
+budget, and evaluation settings. Fold Glasses, Pick Bucket, Pinch Tongs,
+and Water Plant use the shared
+`dexjoco-pretrained-checkpoints/<task>/bc/checkpoint/state_2000.pt` and
+evaluate 25 batches of 4 environments (100 episodes). Override
+`pretrained_run_dir` to point to the task's `bc` directory on another machine.
+
+Both variants default to `train.buffer_warmup_transitions=0`
+and `train.critic_pretrain_steps=0`. The residual actor participates from the
+first rollout. Joint updates start once replay contains a full batch.
+
+When enabled, base-only collection bypasses the residual actor and Q-based
+candidate selection. Distill executes the frozen BC action. HandChord executes
+`chord.decode(chord.encode(BC action, state), state)`. The BC policy still
+receives its usual random generation noise.
 
 Two independent settings control the learning data and initialization:
 
@@ -60,16 +70,16 @@ Two independent settings control the learning data and initialization:
 | --- | --- |
 | `use_rlpd=true` | Mix expert demonstrations into critic pretraining and subsequent RL batches. |
 | `use_rlpd=false` | Use rollout data throughout RL; skip demo loading, feature preprocessing, episode-count checks, and expert trajectory visualization. BC/chord checkpoints and normalization are still required. |
-| `train.critic_pretrain_steps=0` | Implicit warmup: fill replay, then start joint actor/critic training. |
+| `train.critic_pretrain_steps=0` | Skip critic-only updates. A positive `train.buffer_warmup_transitions` still enables base-only collection. |
 | `train.critic_pretrain_steps=N` | Explicit pretraining: after filling replay, perform exactly N critic-only gradient updates before joint training. |
 
-Run the default demo-assisted implicit warmup on `hammer_nail` with:
+To enable demo-assisted warmup on `pick_bucket`, run
 
 ```bash
 python script/run.py \
   --config-name=ft_hand_chord_residual_flow_unet_img \
-  --config-dir=cfg/dexjoco/finetune/hammer_nail/ \
-  seed=42
+  --config-dir=cfg/dexjoco/finetune/pick_bucket/ \
+  seed=42 train.buffer_warmup_transitions=1000
 ```
 
 Append these overrides to select the other comparisons:
@@ -113,13 +123,8 @@ final `warmup/critic_loss` and prints progress every 100 updates. Checkpoints
 record warmup completion, pretraining update count, and simulator step count
 as metadata. This does not add full replay/trajectory resume support.
 
-For configs that omit the new settings, both collection warmup and explicit
-pretraining default to zero. To reproduce that behavior in the HandChord
-configs, set both `train.buffer_warmup_transitions=0` and
-`train.critic_pretrain_steps=0`.
-
-Run the warmup regression tests without simulator assets:
+Run the configuration and warmup regression tests without simulator assets
 
 ```bash
-python -m unittest discover -s tests -p test_residual_warmup.py -v
+python -m unittest discover -s tests -p 'test_residual_*.py' -v
 ```

@@ -9,9 +9,7 @@ _target_: agent.finetune.train_distill_residual_flow_img_agent.TrainDistillResid
 
 name: ${env_name}_ft_hand_chord_residual_flow_unet_img_ta${horizon_steps}_fl${flow_steps}
 logdir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-finetune/${name}/${wandb.run}
-# 100-demo BC checkpoint: epoch 2000 (model weights).
-# Use the shared dataset normalization from data_dir.
-pretrained_run_dir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-pretrain/pretrained_bc_policy_pinch_tongs_img
+pretrained_run_dir: /ailab_mat2/personal/sangtae_park/IROS2027-LatentPlug/dexjoco-pretrained-checkpoints/${env_name}/bc
 base_policy_path: ${pretrained_run_dir}/checkpoint/state_2000.pt
 normalization_path: ${oc.env:DICE_RL_DATA_DIR,data_dir}/dexjoco/${env_name}-img/ph_pretrain/normalization.npz
 
@@ -46,8 +44,6 @@ env:
       low_dim_keys: [tcp_pose, gripper_pose]
       shape_meta: ${shape_meta}
       task_name: ${env_name}
-      pinch_tongs_open_threshold: 0.05
-      pinch_tongs_close_threshold: -0.03
       policy_mode: true
       randomize: false
       render_mode: rgb_array
@@ -76,7 +72,7 @@ wandb:
 
 train:
   # Vector rollout calls; each call executes up to n_envs * act_steps simulator steps.
-  num_train_steps: 50000
+  num_train_steps: 30000
   # Required by TrainAgent; the residual trainer uses num_train_steps/eval_freq.
   val_freq: 10
   n_steps: 100
@@ -88,9 +84,8 @@ train:
   update_freq: 1
   gradient_steps: 20
 
-  # Base-only rollout collection, measured in stored online action chunks.
+  # Disable base-only rollout collection and additional critic-only pretraining.
   buffer_warmup_transitions: 0
-  # 0: implicit warmup; >0: additional critic-only gradient updates.
   critic_pretrain_steps: 0
   critic_pretrain_expert_ratio: 0.5  # Ignored when use_rlpd=false.
   critic_pretrain_lr: ${train.critic_lr}
@@ -102,18 +97,18 @@ train:
 
   use_lr_scheduler: true
   lr_scheduler:
-    first_cycle_steps: 2000  # Doubled for gradient_steps: 10 -> 20.
+    first_cycle_steps: 2000
     warmup_steps: 20
     min_lr: 1e-6
 
   actor_update_freq: 2
   critic_target_update_freq: 2
-  save_freq: 2000  # Residual trainer checkpoint interval in rollout calls.
+  save_freq: 1200  # Residual trainer checkpoint interval in rollout calls.
   save_model_freq: 100  # Required by TrainAgent.
   render:
     freq: 1
     num: 2  # Total videos per evaluation, recorded in its first batch only.
-  log_freq: 1
+  log_freq: 10
   max_grad_norm: 1.0
 
 replay_buffer:
@@ -132,8 +127,7 @@ adaptive_expert_ratio_steps: 10000
 
 model:
   _target_: model.rl.hand_chord_residual_rl_img.HandChordResidualRLImgModel
-  # latent_dim=8, lowest validation MAE: 1.241639841 deg at step 6000.
-  chord_path: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-handchord/pretrain/pinch_tongs_pre_chunk_hand_chord_h16_k8/hand_chord_42_20261119_090550_gpu0/best.pt
+  chord_path: /ailab_mat2/personal/sangtae_park/IROS2027-LatentPlug/dexjoco-pretrained-checkpoints/hand_codec_20k/${env_name}/hand_codec/k8/checkpoint/codec.pt
   obs_dim: ${obs_dim}
   action_dim: ${action_dim}
   noise_dim: ${noise_dim}
@@ -149,7 +143,7 @@ model:
   critic_hidden_dims: [1024, 1024, 1024]
   activation_type: GELU
   use_layernorm: true
-  bc_loss_weight: 100
+  bc_loss_weight: 100.0
   critic_weight: 1.0
   use_soft_q_filtering: true
   q_filtering_warmup_steps: 2000
@@ -182,9 +176,9 @@ expert_dataset:
 
 visualize_trajectories: false
 visualization_freq: 200000000
-# 40 batches * 5 environments = 200 episodes, seeds 10000-10199.
-num_eval_episodes: 40
-eval_n_envs: 5
+# 25 batches * 4 environments = 100 episodes, seeds 10000-10099.
+num_eval_episodes: 25
+eval_n_envs: 4
 log_q_overestimation: true
 online_explore_strategy: max_q_min
 evaluate_strategy: max_q_min

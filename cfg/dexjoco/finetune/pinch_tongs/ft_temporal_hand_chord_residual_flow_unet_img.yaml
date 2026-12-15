@@ -3,7 +3,28 @@ defaults:
   - _self_
 
 name: ${env_name}_ft_temporal_hand_chord_residual_flow_unet_img_ta${horizon_steps}_fl${flow_steps}
+latentplug_root: /ailab_mat2/personal/sangtae_park/IROS2027-LatentPlug
+pretrained_run_dir: ${latentplug_root}/dexjoco-pretrained-checkpoints/${env_name}/bc
+normalization_path: ${latentplug_root}/dexjoco-preprocessed_data/preprocessed/${env_name}/ph_pretrain/normalization.npz
+
+wandb:
+  run: thf_${seed}_${now:%Y%m%d_%H%M%S}
 
 model:
-  # Set to the task's exported temporal chord.pt.
-  chord_path: ???
+  chord_path: ${latentplug_root}/dexjoco-pretrained-checkpoints/${env_name}/temporal_hand_codec/k9/checkpoint/codec.pt
+
+expert_dataset:
+  dataset_path: ${latentplug_root}/dexjoco-preprocessed_data/preprocessed/${env_name}/ph_finetune/train.npz
+
+train:
+  num_train_steps: 30000
+  gradient_steps: 10
+  eval_freq: 1000
+  save_freq: 2000
+  log_freq: 1
+  lr_scheduler:
+    first_cycle_steps: 2000
+    warmup_steps: 20
+
+num_eval_episodes: 20
+eval_n_envs: 5

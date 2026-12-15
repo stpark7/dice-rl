@@ -9,8 +9,7 @@ _target_: agent.finetune.train_distill_residual_flow_img_agent.TrainDistillResid
 
 name: ${env_name}_ft_distill_residual_flow_unet_img_ta${horizon_steps}_fl${flow_steps}
 logdir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-finetune/${name}/${wandb.run}
-# Selected all-demo BC checkpoint: epoch 2000, recorded success 84/100.
-pretrained_run_dir: ${oc.env:DICE_RL_LOG_DIR,log_dir}/dexjoco-pretrain/pretrained_bc_policy_pick_bucket_img
+pretrained_run_dir: /ailab_mat2/personal/sangtae_park/IROS2027-LatentPlug/dexjoco-pretrained-checkpoints/${env_name}/bc
 base_policy_path: ${pretrained_run_dir}/checkpoint/state_2000.pt
 normalization_path: ${oc.env:DICE_RL_DATA_DIR,data_dir}/dexjoco/${env_name}-img/ph_pretrain/normalization.npz
 
@@ -73,17 +72,23 @@ wandb:
 
 train:
   # Vector rollout calls; each call executes up to n_envs * act_steps simulator steps.
-  num_train_steps: 10000
+  num_train_steps: 30000
   # Required by TrainAgent; the residual trainer uses num_train_steps/eval_freq.
   val_freq: 10
   n_steps: 100
   n_train_itr: 1000
   batch_size: 256
-  eval_freq: 500  # Paper reporting; use train.eval_freq=2500 for performance measurement.
+  eval_freq: ${train.save_freq}
   gamma: 0.99
   tau: 0.01
   update_freq: 1
   gradient_steps: 10
+
+  # Disable base-only rollout collection and additional critic-only pretraining.
+  buffer_warmup_transitions: 0
+  critic_pretrain_steps: 0
+  critic_pretrain_expert_ratio: 0.5  # Ignored when use_rlpd=false.
+  critic_pretrain_lr: ${train.critic_lr}
 
   actor_lr: 1e-4
   critic_lr: 1e-4
@@ -105,13 +110,13 @@ train:
     freq: 0
     num: 3  # Total videos per evaluation, recorded in its first batch only.
 
-  log_freq: 100
+  log_freq: 10
   max_grad_norm: 1.0
 
 replay_buffer:
   storage_device: cpu
   pin_memory: true  # Pin sampled batches only, not the full replay storage.
-  max_size: 2000000
+  max_size: 1000000
   use_n_step: true
   n_step: 3
   expert_use_n_step: ${expert_dataset.use_n_step}
@@ -146,7 +151,7 @@ model:
   bc_loss_weight: 50.0
   critic_weight: 1.0
   use_soft_q_filtering: true
-  q_filtering_warmup_steps: 1000
+  q_filtering_warmup_steps: 2000
   q_underestimation_threshold: -0.25
   replay_flow_warmup_steps: 3000
   use_q_normalization: true
@@ -177,9 +182,9 @@ expert_dataset:
 visualize_trajectories: false
 visualization_freq: 200000000
 
-# 20 batches * 5 environments = 100 episodes, seeds 10000-10099.
-num_eval_episodes: 20
-eval_n_envs: 5
+# 25 batches * 4 environments = 100 episodes, seeds 10000-10099.
+num_eval_episodes: 25
+eval_n_envs: 4
 
 log_q_overestimation: true
 
