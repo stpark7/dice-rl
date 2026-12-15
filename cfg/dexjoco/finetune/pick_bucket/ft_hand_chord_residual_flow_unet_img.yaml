@@ -132,7 +132,7 @@ adaptive_expert_ratio_steps: 10000
 
 model:
   _target_: model.rl.hand_chord_residual_rl_img.HandChordResidualRLImgModel
-  chord_path: /ailab_mat2/personal/sangtae_park/IROS2027-LatentPlug/dexjoco-pretrained-checkpoints/hand_codec_20k/${env_name}/hand_codec/k8/checkpoint/codec.pt
+  chord_path: /ailab_mat2/personal/sangtae_park/IROS2027-LatentPlug/dexjoco-pretrained-checkpoints/${env_name}/hand_codec/k8/checkpoint/codec.pt
   obs_dim: ${obs_dim}
   action_dim: ${action_dim}
   noise_dim: ${noise_dim}
